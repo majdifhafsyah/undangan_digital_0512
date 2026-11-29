@@ -65,6 +65,23 @@ function migrate(PDO $pdo): void
     CREATE TABLE IF NOT EXISTS attempts (ip TEXT NOT NULL, kind TEXT NOT NULL, at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS idx_attempts ON attempts (ip, kind, at);
     ");
+    // Posisi fokus & mode tampilan foto galeri (ditambahkan belakangan; aman untuk database lama)
+    $cols = array_column($pdo->query('PRAGMA table_info(gallery)')->fetchAll(PDO::FETCH_ASSOC), 'name');
+    if (!in_array('focus', $cols, true)) $pdo->exec("ALTER TABLE gallery ADD COLUMN focus TEXT NOT NULL DEFAULT '50 50'");
+    if (!in_array('fit', $cols, true)) $pdo->exec("ALTER TABLE gallery ADD COLUMN fit TEXT NOT NULL DEFAULT 'cover'");
+}
+
+/** Titik fokus foto "x y" (0–100). Nilai tidak valid menjadi tengah. */
+function clean_focus(string $f): string
+{
+    if (!preg_match('/^(\d{1,3}(?:\.\d+)?)\s+(\d{1,3}(?:\.\d+)?)$/', trim($f), $m)) return '50 50';
+    return min(100, (int)round((float)$m[1])) . ' ' . min(100, (int)round((float)$m[2]));
+}
+
+function focus_css(string $f): string
+{
+    [$x, $y] = explode(' ', clean_focus($f));
+    return "object-position:$x% $y%";
 }
 
 function default_settings(): array

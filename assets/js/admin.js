@@ -48,6 +48,38 @@
     });
   });
 
+  /* Titik fokus foto: ketuk / geser pada foto utuh, pratinjau langsung */
+  $$('[data-focus]').forEach(function (wrap) {
+    var pick = $('.focus-pick', wrap), img = $('img', pick), dot = $('.focus-dot', wrap);
+    var prev = $('.focus-prev-box img', wrap), input = $('input[type=hidden]', wrap), dragging = false;
+    function set(ev) {
+      var r = img.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      var x = Math.round(Math.min(100, Math.max(0, (ev.clientX - r.left) / r.width * 100)));
+      var y = Math.round(Math.min(100, Math.max(0, (ev.clientY - r.top) / r.height * 100)));
+      input.value = x + ' ' + y;
+      prev.style.objectPosition = x + '% ' + y + '%';
+      place();
+    }
+    function place() {
+      // posisikan titik di atas foto (foto ditampilkan utuh di dalam kotak)
+      var p = input.value.split(' '), r = img.getBoundingClientRect(), b = pick.getBoundingClientRect();
+      if (!r.width) return;
+      dot.style.left = (r.left - b.left + r.width * p[0] / 100) + 'px';
+      dot.style.top = (r.top - b.top + r.height * p[1] / 100) + 'px';
+    }
+    pick.addEventListener('pointerdown', function (ev) { dragging = true; pick.setPointerCapture(ev.pointerId); set(ev); });
+    pick.addEventListener('pointermove', function (ev) { if (dragging) set(ev); });
+    pick.addEventListener('pointerup', function () { dragging = false; });
+    pick.addEventListener('pointercancel', function () { dragging = false; });
+    if (img.complete) place(); else img.addEventListener('load', place);
+    window.addEventListener('resize', place);
+    var card = wrap.closest('.photo');
+    if (card) $$('[data-fit]', card).forEach(function (r) {
+      r.addEventListener('change', function () { wrap.classList.toggle('is-contain', r.value === 'contain' && r.checked); });
+    });
+  });
+
   /* Perkecil foto sebelum upload agar cepat & tidak melebihi batas hosting */
   function resize(file, max) {
     return new Promise(function (resolve) {
