@@ -66,7 +66,7 @@ function post_multiline(string $k, int $max = 4000): string
 }
 
 /** Handles one image/audio setting upload with optional removal. */
-function handle_setting_file(string $key, string $kind = 'image'): void
+function handle_setting_file(string $key, string $kind = 'image'): bool
 {
     $old = s($key);
     if (!empty($_POST['remove_' . $key])) {
@@ -79,8 +79,27 @@ function handle_setting_file(string $key, string $kind = 'image'): void
         if ($new !== '') {
             delete_upload($old);
             set_setting($key, $new);
+            return true;
         }
     }
+    return false;
+}
+
+/**
+ * Pemilih titik fokus: foto utuh yang bisa diketuk/digeser + pratinjau bingkai seperti di undangan.
+ * $shape: 'arch' (sampul/mempelai) atau 'frame' (galeri 4:5).
+ */
+function focus_picker(string $url, string $focus, string $inputName, string $inputAttrs = '', string $shape = 'arch', string $fit = 'cover'): string
+{
+    [$x, $y] = explode(' ', clean_focus($focus));
+    $fitCls = $fit === 'contain' ? ' is-contain' : '';
+    return '<div class="focus-wrap' . $fitCls . '" data-focus>'
+        . '<div class="focus-pick" title="Ketuk atau geser ke bagian foto yang penting">'
+        . '<img src="' . e($url) . '" alt="" draggable="false" loading="lazy">'
+        . '<span class="focus-dot" style="left:' . $x . '%;top:' . $y . '%" aria-hidden="true"></span></div>'
+        . '<div class="focus-prev"><span class="focus-prev-box shape-' . e($shape) . '"><img src="' . e($url) . '" alt="" loading="lazy" style="object-position:' . $x . '% ' . $y . '%"></span><small>Tampilan di undangan</small></div>'
+        . '<input type="hidden" name="' . e($inputName) . '" value="' . $x . ' ' . $y . '"' . $inputAttrs . '>'
+        . '</div>';
 }
 
 /* ---------- Form fields ---------- */
@@ -133,9 +152,14 @@ function f_file(string $key, string $label, string $kind = 'image', string $help
     $prev = '';
     if ($cur !== '') {
         $url = '../' . upload_url($cur);
-        $prev = $kind === 'audio'
-            ? '<audio controls preload="none" src="' . e($url) . '"></audio>'
-            : '<img class="thumb" src="' . e($url) . '" alt="">';
+        if ($kind === 'audio') {
+            $prev = '<audio controls preload="none" src="' . e($url) . '"></audio>';
+        } elseif (in_array($key, ['cover_photo', 'bride_photo', 'groom_photo'], true)) {
+            $prev = focus_picker($url, s($key . '_focus'), $key . '_focus')
+                . '<small>Ketuk atau geser titik ke bagian terpenting (misalnya wajah) agar tidak terpotong.</small>';
+        } else {
+            $prev = '<img class="thumb" src="' . e($url) . '" alt="">';
+        }
         $prev .= '<label class="check small"><input type="checkbox" name="remove_' . e($key) . '" value="1"> <span>Hapus file ini</span></label>';
     }
     return "<div class=\"field file\"><label for=\"$id\">" . e($label) . "</label>$prev"
@@ -160,7 +184,7 @@ function admin_header(string $title, string $page): void
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title><?= e($title) ?> · Admin Undangan</title>
-<link rel="stylesheet" href="../assets/css/admin.css?v=3">
+<link rel="stylesheet" href="../assets/css/admin.css?v=4">
 </head>
 <body>
 <?php if (logged_in()): ?>
@@ -189,5 +213,5 @@ function admin_header(string $title, string $page): void
 
 function admin_footer(): void
 {
-    echo '</main><div class="toast" id="toast" role="status" aria-live="polite"></div><script src="../assets/js/admin.js?v=3"></script></body></html>';
+    echo '</main><div class="toast" id="toast" role="status" aria-live="polite"></div><script src="../assets/js/admin.js?v=4"></script></body></html>';
 }

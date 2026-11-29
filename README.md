@@ -15,11 +15,15 @@ tanpa framework, tanpa database MySQL, dan tanpa instalasi tambahan.
 - Amplop digital: rekening/e-wallet dengan tombol salin, QRIS, alamat kirim kado
 - Konfirmasi kehadiran (RSVP) + jumlah orang, ucapan & doa yang tampil langsung
 - Pratinjau link di WhatsApp memakai foto sampul
+- Galeri slider: geser dengan jari, titik penanda, tombol panah di laptop, geser otomatis, layar penuh yang bisa digeser
+- Animasi halus (otomatis lebih ringan di HP spesifikasi rendah, mati jika "kurangi animasi" aktif)
+- Foto otomatis dibuatkan versi kecil (`uploads/thumbs`) agar cepat dibuka
 
 **Dashboard mempelai (`/admin`)**
 
 - Isi semua data undangan, upload foto (otomatis diperkecil) & musik MP3
 - Kelola acara, galeri, cerita, rekening, QRIS, alamat kado
+- Atur titik fokus setiap foto (galeri, sampul, mempelai) atau pilih "Tampilkan utuh" agar tidak terpotong
 - Daftar tamu: tambah satu per satu atau tempel banyak sekaligus dari Excel
 - Setiap tamu mendapat link pribadi, tombol **Kirim WA** dengan pesan otomatis
 - Status per tamu: terkirim / sudah dibuka (berapa kali) / hadir / tidak / ragu

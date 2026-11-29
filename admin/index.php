@@ -63,7 +63,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 foreach ($keys as $k) set_setting($k, post($k, 200));
                 foreach (['quote_text', 'intro_text', 'closing_text', 'closing_family'] as $k) set_setting($k, post_multiline($k, 1500));
                 if (!isset(TZ_OFFSETS[s('timezone')])) set_setting('timezone', 'WITA');
-                foreach (['cover_photo', 'bride_photo', 'groom_photo'] as $k) handle_setting_file($k);
+                foreach (['cover_photo', 'bride_photo', 'groom_photo'] as $k) {
+                    set_setting($k . '_focus', clean_focus((string)($_POST[$k . '_focus'] ?? '50 50')));
+                    if (handle_setting_file($k)) set_setting($k . '_focus', '50 50'); // foto baru: mulai dari tengah
+                }
                 handle_setting_file('music', 'audio');
                 flash('Data undangan tersimpan.');
                 go('p=data');
@@ -140,10 +143,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 go('p=galeri');
 
             case 'gallery_order':
+                $focus = (array)($_POST['focus'] ?? []);
+                $fit = (array)($_POST['fit'] ?? []);
+                $st = $pdo->prepare('UPDATE gallery SET sort = ?, focus = ?, fit = ? WHERE id = ?');
                 foreach ((array)($_POST['sort'] ?? []) as $id => $sort) {
-                    $pdo->prepare('UPDATE gallery SET sort = ? WHERE id = ?')->execute([(int)$sort, (int)$id]);
+                    $st->execute([(int)$sort, clean_focus((string)($focus[$id] ?? '50 50')),
+                        ($fit[$id] ?? '') === 'contain' ? 'contain' : 'cover', (int)$id]);
                 }
-                flash('Urutan galeri tersimpan.');
+                flash('Urutan dan posisi foto tersimpan.');
                 go('p=galeri');
 
             case 'delete_photo':
@@ -506,18 +513,25 @@ elseif ($page === 'galeri'):
     </form>
     <?php if ($photos): ?>
       <form method="post" action="./?p=galeri" id="order-form"><?= csrf_field() ?><input type="hidden" name="action" value="gallery_order"></form>
+      <p class="flash warn">Atur agar bagian penting foto tidak terpotong: <b>ketuk atau geser titik</b> ke wajah/bagian utama, atau pilih <b>Tampilkan utuh</b> untuk foto lebar (misalnya foto rombongan). Lalu tekan <b>Simpan</b>.</p>
       <div class="photo-grid">
-        <?php foreach ($photos as $ph): ?>
+        <?php foreach ($photos as $i => $ph): $pid = (int)$ph['id']; $fit = $ph['fit'] ?? 'cover'; ?>
           <div class="photo">
-            <img src="../<?= e(upload_url($ph['file'])) ?>" alt="" loading="lazy">
+            <p class="photo-no">Foto <?= $i + 1 ?></p>
+            <?= focus_picker('../' . upload_url($ph['file']), (string)($ph['focus'] ?? '50 50'), "focus[$pid]", ' form="order-form"', 'frame', $fit) ?>
+            <fieldset class="fit-choice">
+              <legend class="sr-only">Cara menampilkan foto <?= $i + 1 ?></legend>
+              <label class="check small"><input form="order-form" type="radio" name="fit[<?= $pid ?>]" value="cover" data-fit<?= $fit !== 'contain' ? ' checked' : '' ?>> <span>Isi bingkai</span></label>
+              <label class="check small"><input form="order-form" type="radio" name="fit[<?= $pid ?>]" value="contain" data-fit<?= $fit === 'contain' ? ' checked' : '' ?>> <span>Tampilkan utuh</span></label>
+            </fieldset>
             <div class="photo-bar">
-              <label>Urutan <input form="order-form" type="number" name="sort[<?= (int)$ph['id'] ?>]" value="<?= (int)$ph['sort'] ?>"></label>
-              <form method="post" action="./?p=galeri" data-confirm="Hapus foto ini?"><?= csrf_field() ?><input type="hidden" name="action" value="delete_photo"><input type="hidden" name="id" value="<?= (int)$ph['id'] ?>"><button class="btn danger small" type="submit" aria-label="Hapus foto">Hapus</button></form>
+              <label>Urutan <input form="order-form" type="number" name="sort[<?= $pid ?>]" value="<?= (int)$ph['sort'] ?>"></label>
+              <form method="post" action="./?p=galeri" data-confirm="Hapus foto ini?"><?= csrf_field() ?><input type="hidden" name="action" value="delete_photo"><input type="hidden" name="id" value="<?= $pid ?>"><button class="btn danger small" type="submit" aria-label="Hapus foto <?= $i + 1 ?>">Hapus</button></form>
             </div>
           </div>
         <?php endforeach; ?>
       </div>
-      <button class="btn ghost" type="submit" form="order-form">Simpan urutan</button>
+      <div class="sticky-save"><button class="btn" type="submit" form="order-form">Simpan urutan &amp; posisi foto</button></div>
     <?php else: ?><p class="muted">Belum ada foto.</p><?php endif; ?>
 
 <?php
